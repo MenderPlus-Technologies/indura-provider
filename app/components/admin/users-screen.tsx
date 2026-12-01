@@ -1,30 +1,25 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import {
   useGetUsersQuery,
-  useGetUserQuery,
   useUpdateUserStatusMutation,
   useUpdateUserRoleMutation,
   useSoftDeleteUserMutation,
   useHardDeleteUserMutation,
 } from '@/app/store/apiSlice';
+import { RoleBadge, StatusBadge, StatusPill, UserDetailsDrawer } from '@/app/components/admin/user-details-drawer';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/components/ui/toast';
-import { Loader2, Search, MoreVertical, Trash2, UserX, Shield, ChevronLeft, ChevronRight, RefreshCw, Users, Building2, UserCheck, Eye, X, Mail, Phone, Calendar, CheckCircle, XCircle, Building, CreditCard, Globe, Bell, User as UserIcon, AlertTriangle } from 'lucide-react';
+import { Loader2, Search, MoreVertical, Trash2, UserX, Shield, ChevronLeft, ChevronRight, RefreshCw, Users, Building2, UserCheck, Eye, X, AlertTriangle } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 type UserRoleTab = 'all' | 'user' | 'provider_staff' | 'admin';
 
-interface ViewUserModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  userId: string | null;
-}
 
 interface ConfirmationModalProps {
   isOpen: boolean;
@@ -36,407 +31,6 @@ interface ConfirmationModalProps {
   isLoading?: boolean;
 }
 
-const ViewUserModal = ({ isOpen, onClose, userId }: ViewUserModalProps) => {
-  const { data: user, isLoading, error } = useGetUserQuery(userId || '', {
-    skip: !isOpen || !userId,
-  });
-
-  if (!isOpen || !userId) return null;
-
-  const userAny = user as any;
-  const userName = typeof userAny?.name === 'string' ? userAny.name : 'N/A';
-  const userEmail = typeof userAny?.email === 'string' ? userAny.email : 'N/A';
-  const userPhone = typeof userAny?.phone === 'string' ? userAny.phone : 'N/A';
-  const userRole = typeof userAny?.role === 'string' ? userAny.role : 'user';
-  const userStatus = typeof userAny?.status === 'string' ? userAny.status : 'active';
-  const isVerified = userAny?.isVerified === true;
-  const isProviderAdmin = userAny?.isProviderAdmin === true;
-  const mustChangePassword = userAny?.mustChangePassword === true;
-  const createdAt = userAny?.createdAt;
-  const updatedAt = userAny?.updatedAt;
-  const providerId = userAny?.providerId;
-  const providerRole = userAny?.providerRole;
-  const preferences = userAny?.preferences || {};
-  const nin = userAny?.nin || {};
-  const bvn = userAny?.bvn || {};
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'active':
-        return (
-          <Badge className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-[100px] border border-solid bg-alertssuccess-0 border-[#c6ede5] text-alertssuccess-100">
-            <div className="w-1 h-1 rounded-sm bg-alertssuccess-100" />
-            <span className="font-body-small-medium font-[number:var(--body-small-medium-font-weight)] text-[length:var(--body-small-medium-font-size)] text-right tracking-[var(--body-small-medium-letter-spacing)] leading-[var(--body-small-medium-line-height)] inter [font-style:var(--body-small-medium-font-style)]">
-              Active
-            </span>
-          </Badge>
-        );
-      case 'suspended':
-        return (
-          <Badge className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-[100px] border border-solid bg-alertswarning-0 border-[#fff1db] text-alertswarning-100">
-            <div className="w-1 h-1 rounded-sm bg-alertswarning-100" />
-            <span className="font-body-small-medium font-[number:var(--body-small-medium-font-weight)] text-[length:var(--body-small-medium-font-size)] text-right tracking-[var(--body-small-medium-letter-spacing)] leading-[var(--body-small-medium-line-height)] inter [font-style:var(--body-small-medium-font-style)]">
-              Suspended
-            </span>
-          </Badge>
-        );
-      case 'deleted':
-        return (
-          <Badge className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-[100px] border border-solid bg-alertserror-0 border-[#f9d2d9] text-alertserror-100">
-            <div className="w-1 h-1 rounded-sm bg-alertserror-100" />
-            <span className="font-body-small-medium font-[number:var(--body-small-medium-font-weight)] text-[length:var(--body-small-medium-font-size)] text-right tracking-[var(--body-small-medium-letter-spacing)] leading-[var(--body-small-medium-line-height)] inter [font-style:var(--body-small-medium-font-style)]">
-              Deleted
-            </span>
-          </Badge>
-        );
-      default:
-        return <Badge>{status}</Badge>;
-    }
-  };
-
-  const getRoleBadge = (role: string) => {
-    switch (role) {
-      case 'admin':
-        return (
-          <Badge className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-[100px] border border-solid bg-purple-100 border-purple-200 text-purple-800 dark:bg-purple-900/30 dark:border-purple-800 dark:text-purple-300">
-            <span className="font-body-small-medium font-[number:var(--body-small-medium-font-weight)] text-[length:var(--body-small-medium-font-size)] text-right tracking-[var(--body-small-medium-letter-spacing)] leading-[var(--body-small-medium-line-height)] inter [font-style:var(--body-small-medium-font-style)]">
-              Admin
-            </span>
-          </Badge>
-        );
-      case 'provider_staff':
-      case 'provider':
-        return (
-          <Badge className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-[100px] border border-solid bg-blue-100 border-blue-200 text-blue-800 dark:bg-blue-900/30 dark:border-blue-800 dark:text-blue-300">
-            <span className="font-body-small-medium font-[number:var(--body-small-medium-font-weight)] text-[length:var(--body-small-medium-font-size)] text-right tracking-[var(--body-small-medium-letter-spacing)] leading-[var(--body-small-medium-line-height)] inter [font-style:var(--body-small-medium-font-style)]">
-              Provider Staff
-            </span>
-          </Badge>
-        );
-      case 'user':
-        return (
-          <Badge className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-[100px] border border-solid bg-gray-100 border-gray-200 text-gray-800 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300">
-            <span className="font-body-small-medium font-[number:var(--body-small-medium-font-weight)] text-[length:var(--body-small-medium-font-size)] text-right tracking-[var(--body-small-medium-letter-spacing)] leading-[var(--body-small-medium-line-height)] inter [font-style:var(--body-small-medium-font-style)]">
-              User
-            </span>
-          </Badge>
-        );
-      default:
-        return <Badge>{role}</Badge>;
-    }
-  };
-
-  return (
-    <>
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-black/50 z-40 transition-opacity"
-        onClick={onClose}
-      />
-
-      {/* Modal */}
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="bg-white dark:bg-gray-900 rounded-lg shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col">
-          {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-800">
-            <h2 className="text-lg font-semibold text-gray-600 dark:text-white inter">
-              User Details
-            </h2>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onClose}
-              className="h-8 w-8 cursor-pointer text-gray-700 dark:text-gray-300"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-
-          {/* Content */}
-          <div className="flex-1 p-6 overflow-y-auto">
-            {isLoading ? (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="h-8 w-8 animate-spin text-[#009688]" />
-              </div>
-            ) : error ? (
-              <div className="text-center py-12">
-                <p className="text-red-600 dark:text-red-400">Failed to load user details</p>
-              </div>
-            ) : user ? (
-              <div className="space-y-6">
-                {/* Core Information */}
-                <div className="space-y-4">
-                  <h3 className="text-base font-semibold text-gray-600 dark:text-white border-b border-gray-200 dark:border-gray-700 pb-2 inter">
-                    Core Information
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                        Full Name
-                      </label>
-                      <div className="mt-1 flex items-center gap-2">
-                        <UserIcon className="h-4 w-4 text-gray-400" />
-                        <p className="text-base text-gray-600 dark:text-white inter">
-                          {userName}
-                        </p>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                        Email
-                      </label>
-                      <div className="mt-1 flex items-center gap-2">
-                        <Mail className="h-4 w-4 text-gray-400" />
-                        <p className="text-base text-[#009688] dark:text-teal-400">
-                          {userEmail}
-                        </p>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                        Phone Number
-                      </label>
-                      <div className="mt-1 flex items-center gap-2">
-                        <Phone className="h-4 w-4 text-gray-400" />
-                        <p className="text-base text-gray-600 dark:text-white inter">
-                          {userPhone}
-                        </p>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                        Role
-                      </label>
-                      <div className="mt-1">
-                        {getRoleBadge(userRole)}
-                        {isProviderAdmin && (
-                          <Badge className="ml-2 px-1.5 py-0 text-xs bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
-                            Provider Admin
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                        Status
-                      </label>
-                      <div className="mt-1">
-                        {getStatusBadge(userStatus)}
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                        Verification Status
-                      </label>
-                      <div className="mt-1 flex items-center gap-2">
-                        {isVerified ? (
-                          <>
-                            <CheckCircle className="h-4 w-4 text-green-500" />
-                            <span className="text-sm text-green-600 dark:text-green-400">Verified</span>
-                          </>
-                        ) : (
-                          <>
-                            <XCircle className="h-4 w-4 text-gray-400" />
-                            <span className="text-sm text-gray-500 dark:text-gray-400">Not Verified</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                        Created Date
-                      </label>
-                      <div className="mt-1 flex items-center gap-2">
-                        <Calendar className="h-4 w-4 text-gray-400" />
-                        <p className="text-sm text-gray-600 dark:text-white">
-                          {createdAt ? new Date(createdAt).toLocaleString() : 'N/A'}
-                        </p>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                        Last Updated
-                      </label>
-                      <div className="mt-1 flex items-center gap-2">
-                        <Calendar className="h-4 w-4 text-gray-400" />
-                        <p className="text-sm text-gray-600 dark:text-white">
-                          {updatedAt ? new Date(updatedAt).toLocaleString() : 'N/A'}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                  {mustChangePassword && (
-                    <div className="mt-2 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
-                      <p className="text-sm text-yellow-800 dark:text-yellow-300">
-                        ⚠️ User must change password on next login
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* Provider Information (if applicable) */}
-                {providerId && (
-                  <div className="space-y-4 border-t border-gray-200 dark:border-gray-700 pt-6">
-                    <h3 className="text-base font-semibold text-gray-600 dark:text-white border-b border-gray-200 dark:border-gray-700 pb-2 inter">
-                      Provider Information
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                          Provider ID
-                        </label>
-                        <div className="mt-1 flex items-center gap-2">
-                          <Building className="h-4 w-4 text-gray-400" />
-                          <p className="text-base text-gray-600 dark:text-white font-mono text-sm">
-                            {providerId}
-                          </p>
-                        </div>
-                      </div>
-                      {providerRole && (
-                        <div>
-                          <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                            Provider Role
-                          </label>
-                          <div className="mt-1">
-                            <Badge className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
-                              {providerRole}
-                            </Badge>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* Preferences */}
-                {preferences && Object.keys(preferences).length > 0 && (
-                  <div className="space-y-4 border-t border-gray-200 dark:border-gray-700 pt-6">
-                    <h3 className="text-base font-semibold text-gray-600 dark:text-white border-b border-gray-200 dark:border-gray-700 pb-2 inter">
-                      Preferences
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {preferences.currency && (
-                        <div>
-                          <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                            Currency
-                          </label>
-                          <div className="mt-1 flex items-center gap-2">
-                            <CreditCard className="h-4 w-4 text-gray-400" />
-                            <p className="text-base text-gray-600 dark:text-white inter">
-                              {preferences.currency}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-                      {preferences.language && (
-                        <div>
-                          <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                            Language
-                          </label>
-                          <div className="mt-1 flex items-center gap-2">
-                            <Globe className="h-4 w-4 text-gray-400" />
-                            <p className="text-base text-gray-600 dark:text-white inter">
-                              {preferences.language.toUpperCase()}
-                            </p>
-                          </div>
-                        </div>
-                      )}
-                      {preferences.notifications && (
-                        <div className="md:col-span-2">
-                          <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                            Notification Settings
-                          </label>
-                          <div className="mt-1 flex flex-wrap gap-4">
-                            <div className="flex items-center gap-2">
-                              <Bell className="h-4 w-4 text-gray-400" />
-                              <span className="text-sm text-gray-700 dark:text-gray-300">
-                                Email: {preferences.notifications.email ? 'Enabled' : 'Disabled'}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Bell className="h-4 w-4 text-gray-400" />
-                              <span className="text-sm text-gray-700 dark:text-gray-300">
-                                SMS: {preferences.notifications.sms ? 'Enabled' : 'Disabled'}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Bell className="h-4 w-4 text-gray-400" />
-                              <span className="text-sm text-gray-700 dark:text-gray-300">
-                                Push: {preferences.notifications.push ? 'Enabled' : 'Disabled'}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* KYC Status */}
-                {(nin?.status || bvn?.status) && (
-                  <div className="space-y-4 border-t border-gray-200 dark:border-gray-700 pt-6">
-                    <h3 className="text-base font-semibold text-gray-600 dark:text-white border-b border-gray-200 dark:border-gray-700 pb-2 inter">
-                      KYC Status
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {nin?.status && (
-                        <div>
-                          <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                            NIN Status
-                          </label>
-                          <div className="mt-1">
-                            <Badge className={
-                              nin.status === 'verified'
-                                ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
-                                : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
-                            }>
-                              {nin.status === 'verified' ? 'Verified' : nin.status === 'pending' ? 'Pending' : 'None'}
-                            </Badge>
-                          </div>
-                        </div>
-                      )}
-                      {bvn?.status && (
-                        <div>
-                          <label className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide inter">
-                            BVN Status
-                          </label>
-                          <div className="mt-1">
-                            <Badge className={
-                              bvn.status === 'verified'
-                                ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
-                                : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300'
-                            }>
-                              {bvn.status === 'verified' ? 'Verified' : bvn.status === 'pending' ? 'Pending' : 'None'}
-                            </Badge>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="text-center py-12">
-                <p className="text-gray-500 dark:text-gray-400">No data available</p>
-              </div>
-            )}
-          </div>
-
-          {/* Footer */}
-          <div className="flex justify-end gap-3 p-6 border-t border-gray-200 dark:border-gray-800">
-            <Button
-              variant="outline"
-              onClick={onClose}
-              className="cursor-pointer"
-            >
-              Close
-            </Button>
-          </div>
-        </div>
-      </div>
-    </>
-  );
-};
 
 const ConfirmationModal = ({ isOpen, onClose, onConfirm, type, userName, role, isLoading = false }: ConfirmationModalProps) => {
   if (!isOpen) return null;
@@ -570,16 +164,27 @@ const ConfirmationModal = ({ isOpen, onClose, onConfirm, type, userName, role, i
   );
 };
 
+const USERS_PER_PAGE = 25;
+
+const pageWindow = (current: number, totalPages: number) => {
+  const maxButtons = 5;
+  if (totalPages <= maxButtons) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+  const start = Math.min(Math.max(1, current - 2), totalPages - maxButtons + 1);
+  return Array.from({ length: maxButtons }, (_, index) => start + index);
+};
+
 export const UsersScreen = () => {
   const [page, setPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<UserRoleTab>('all');
-  const limit = 10;
 
-  const { data, isLoading, error, refetch } = useGetUsersQuery({
+  const { data, isLoading, isFetching, error, refetch } = useGetUsersQuery({
     page,
-    limit: 1000, // Fetch all users to filter by role
+    limit: USERS_PER_PAGE,
     search: searchTerm || undefined,
+    role: activeTab === 'all' ? undefined : activeTab,
   });
 
   const [updateStatus, { isLoading: isUpdatingStatus }] = useUpdateUserStatusMutation();
@@ -610,54 +215,15 @@ export const UsersScreen = () => {
     role: undefined,
   });
 
-  const allUsers = data?.users || [];
-  
-  // Filter users by role and search term
-  const filteredUsers = useMemo(() => {
-    let filtered = allUsers;
-    
-    // Filter by role
-    if (activeTab !== 'all') {
-      if (activeTab === 'provider_staff') {
-        // Handle both 'provider' and 'provider_staff' roles for provider staff tab
-        filtered = filtered.filter((user) => user.role === 'provider' || user.role === 'provider_staff');
-      } else {
-        filtered = filtered.filter((user) => user.role === activeTab);
-      }
-    }
-    
-    // Filter by search term
-    if (searchTerm) {
-      const searchLower = searchTerm.toLowerCase();
-      filtered = filtered.filter((user) => {
-        const email = typeof user.email === 'string' ? user.email.toLowerCase() : '';
-        const name = typeof user.name === 'string' ? user.name.toLowerCase() : '';
-        const phone = typeof user.phone === 'string' ? user.phone.toLowerCase() : '';
-        return email.includes(searchLower) || name.includes(searchLower) || phone.includes(searchLower);
-      });
-    }
-    
-    return filtered;
-  }, [allUsers, activeTab, searchTerm]);
-
-  // Paginate filtered users
-  const paginatedUsers = useMemo(() => {
-    const startIndex = (page - 1) * limit;
-    return filteredUsers.slice(startIndex, startIndex + limit);
-  }, [filteredUsers, page, limit]);
-
-  const total = filteredUsers.length;
-  const totalPages = Math.ceil(total / limit);
-
-  // Count users by role
-  const roleCounts = useMemo(() => {
-    return {
-      all: allUsers.length,
-      user: allUsers.filter((u) => u.role === 'user').length,
-      provider_staff: allUsers.filter((u) => u.role === 'provider' || u.role === 'provider_staff').length,
-      admin: allUsers.filter((u) => u.role === 'admin').length,
-    };
-  }, [allUsers]);
+  const users = data?.users || [];
+  const total = data?.total ?? 0;
+  const totalPages = data?.pages ?? (total === 0 ? 0 : Math.ceil(total / USERS_PER_PAGE));
+  const roleCounts = {
+    all: data?.counts?.all ?? (activeTab === 'all' ? total : 0),
+    user: data?.counts?.user ?? (activeTab === 'user' ? total : 0),
+    provider_staff: data?.counts?.provider_staff ?? (activeTab === 'provider_staff' ? total : 0),
+    admin: data?.counts?.admin ?? (activeTab === 'admin' ? total : 0),
+  };
 
   const handleUpdateStatus = async (id: string, status: string) => {
     try {
@@ -690,19 +256,19 @@ export const UsersScreen = () => {
   };
 
   const handleUpdateRole = async (id: string, role: string) => {
-    const user = allUsers.find((u) => (u as any)._id === id || (u as any).id === id);
+    const user = users.find((u) => (u as any)._id === id || (u as any).id === id);
     const userName = typeof user?.name === 'string' ? user.name : 'this user';
     openConfirmationModal('updateRole', id, userName, role);
   };
 
   const handleSoftDelete = async (id: string) => {
-    const user = allUsers.find((u) => (u as any)._id === id || (u as any).id === id);
+    const user = users.find((u) => (u as any)._id === id || (u as any).id === id);
     const userName = typeof user?.name === 'string' ? user.name : 'this user';
     openConfirmationModal('softDelete', id, userName);
   };
 
   const handleHardDelete = async (id: string) => {
-    const user = allUsers.find((u) => (u as any)._id === id || (u as any).id === id);
+    const user = users.find((u) => (u as any)._id === id || (u as any).id === id);
     const userName = typeof user?.name === 'string' ? user.name : 'this user';
     openConfirmationModal('hardDelete', id, userName);
   };
@@ -740,81 +306,8 @@ export const UsersScreen = () => {
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'active':
-        return (
-          <Badge className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-[100px] border border-solid bg-alertssuccess-0 border-[#c6ede5] text-alertssuccess-100">
-            <div className="w-1 h-1 rounded-sm bg-alertssuccess-100" />
-            <span className="font-body-small-medium font-[number:var(--body-small-medium-font-weight)] text-[length:var(--body-small-medium-font-size)] text-right tracking-[var(--body-small-medium-letter-spacing)] leading-[var(--body-small-medium-line-height)] inter [font-style:var(--body-small-medium-font-style)]">
-              Active
-            </span>
-          </Badge>
-        );
-      case 'suspended':
-        return (
-          <Badge className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-[100px] border border-solid bg-alertswarning-0 border-[#fff1db] text-alertswarning-100">
-            <div className="w-1 h-1 rounded-sm bg-alertswarning-100" />
-            <span className="font-body-small-medium font-[number:var(--body-small-medium-font-weight)] text-[length:var(--body-small-medium-font-size)] text-right tracking-[var(--body-small-medium-letter-spacing)] leading-[var(--body-small-medium-line-height)] inter [font-style:var(--body-small-medium-font-style)]">
-              Suspended
-            </span>
-          </Badge>
-        );
-      case 'deleted':
-        return (
-          <Badge className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-[100px] border border-solid bg-alertserror-0 border-[#f9d2d9] text-alertserror-100">
-            <div className="w-1 h-1 rounded-sm bg-alertserror-100" />
-            <span className="font-body-small-medium font-[number:var(--body-small-medium-font-weight)] text-[length:var(--body-small-medium-font-size)] text-right tracking-[var(--body-small-medium-letter-spacing)] leading-[var(--body-small-medium-line-height)] inter [font-style:var(--body-small-medium-font-style)]">
-              Deleted
-            </span>
-          </Badge>
-        );
-      default:
-        return <Badge>{status}</Badge>;
-    }
-  };
 
-  const getRoleBadge = (role: string) => {
-    switch (role) {
-      case 'admin':
-        return (
-          <Badge className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-[100px] border border-solid bg-purple-100 border-purple-200 text-purple-800 dark:bg-purple-900/30 dark:border-purple-800 dark:text-purple-300">
-            <span className="font-body-small-medium font-[number:var(--body-small-medium-font-weight)] text-[length:var(--body-small-medium-font-size)] text-right tracking-[var(--body-small-medium-letter-spacing)] leading-[var(--body-small-medium-line-height)] inter [font-style:var(--body-small-medium-font-style)]">
-              Admin
-            </span>
-          </Badge>
-        );
-      case 'provider_staff':
-      case 'provider':
-        return (
-          <Badge className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-[100px] border border-solid bg-blue-100 border-blue-200 text-blue-800 dark:bg-blue-900/30 dark:border-blue-800 dark:text-blue-300">
-            <span className="font-body-small-medium font-[number:var(--body-small-medium-font-weight)] text-[length:var(--body-small-medium-font-size)] text-right tracking-[var(--body-small-medium-letter-spacing)] leading-[var(--body-small-medium-line-height)] inter [font-style:var(--body-small-medium-font-style)]">
-              Provider Staff
-            </span>
-          </Badge>
-        );
-      case 'user':
-        return (
-          <Badge className="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-[100px] border border-solid bg-gray-100 border-gray-200 text-gray-800 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-300">
-            <span className="font-body-small-medium font-[number:var(--body-small-medium-font-weight)] text-[length:var(--body-small-medium-font-size)] text-right tracking-[var(--body-small-medium-letter-spacing)] leading-[var(--body-small-medium-line-height)] inter [font-style:var(--body-small-medium-font-style)]">
-              User
-            </span>
-          </Badge>
-        );
-      default:
-        return <Badge>{role}</Badge>;
-    }
-  };
-
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-8 w-8 animate-spin text-[#009688]" />
-      </div>
-    );
-  }
-
-  if (error) {
+  if (error && !data) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-4">
         <p className="text-red-600 dark:text-red-400">Failed to load users</p>
@@ -837,7 +330,7 @@ export const UsersScreen = () => {
             className="h-8 w-8 p-2 bg-greyscale-0 dark:bg-gray-800 rounded-lg border border-solid border-[#dfe1e6] dark:border-gray-700 shadow-shadow-xsmall cursor-pointer"
             title="Refresh users"
           >
-            <RefreshCw className="h-4 w-4 text-gray-700 dark:text-gray-300" />
+            <RefreshCw className={`h-4 w-4 text-gray-700 dark:text-gray-300 ${isFetching ? 'animate-spin' : ''}`} />
           </Button>
         </div>
       </header>
@@ -902,7 +395,11 @@ export const UsersScreen = () => {
                 </div>
               </div>
 
-              {paginatedUsers.length === 0 ? (
+              {isLoading ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="h-8 w-8 animate-spin text-[#009688]" />
+                </div>
+              ) : users.length === 0 ? (
                 <div className="text-center py-12">
                   <p className="font-body-medium-regular text-greyscale-500 dark:text-gray-400">
                     {searchTerm ? 'No users found matching your search' : `No ${activeTab === 'all' ? '' : activeTab.replace('_', ' ')} users found`}
@@ -953,7 +450,7 @@ export const UsersScreen = () => {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {paginatedUsers.map((user, index) => {
+                          {users.map((user, index) => {
                             const userAny = user as any;
                             const userId = userAny._id || userAny.id || `user-${index}`;
                             const userEmail = typeof userAny.email === 'string' ? userAny.email : 'unknown';
@@ -968,7 +465,7 @@ export const UsersScreen = () => {
                             <TableRow
                               key={userId}
                               className={
-                                index < paginatedUsers.length - 1
+                                index < users.length - 1
                                   ? "border-b border-solid border-[#dfe1e6] dark:border-gray-700"
                                   : ""
                               }
@@ -979,9 +476,9 @@ export const UsersScreen = () => {
                                     {userName}
                                   </span>
                                   {isProviderAdmin && (
-                                    <Badge className="mt-1 w-fit px-1.5 py-0 text-xs bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
-                                      Provider Admin
-                                    </Badge>
+                                    <span className="mt-1 inline-flex">
+                                      <StatusPill label="Provider admin" tone="info" />
+                                    </span>
                                   )}
                                 </div>
                               </TableCell>
@@ -996,10 +493,10 @@ export const UsersScreen = () => {
                                 </span>
                               </TableCell>
                               <TableCell className="h-12 px-4 py-0">
-                                {getRoleBadge(userRole)}
+                                <RoleBadge role={userRole} />
                               </TableCell>
                               <TableCell className="h-12 px-4 py-0">
-                                {getStatusBadge(userStatus)}
+                                <StatusBadge status={userStatus} />
                               </TableCell>
                               <TableCell className="h-12 px-4 py-0">
                                 <span className="font-body-medium-semibold font-[number:var(--body-medium-semibold-font-weight)] text-gray-600 dark:text-white text-[length:var(--body-medium-semibold-font-size)] tracking-[var(--body-medium-semibold-letter-spacing)] leading-[var(--body-medium-semibold-line-height)] [font-style:var(--body-medium-semibold-font-style)]">
@@ -1057,7 +554,7 @@ export const UsersScreen = () => {
                               )}
                               {userRole !== 'provider_staff' && userRole !== 'provider' && (
                                 <DropdownMenuItem
-                                  onClick={() => handleUpdateRole(userId, 'provider')}
+                                  onClick={() => handleUpdateRole(userId, 'provider_staff')}
                                   disabled={isUpdatingRole}
                                   className="cursor-pointer"
                                 >
@@ -1109,8 +606,7 @@ export const UsersScreen = () => {
                         >
                           <ChevronLeft className="h-4 w-4 text-gray-700 dark:text-gray-300" />
                         </Button>
-                        {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
-                          const pageNum = i + 1;
+                        {pageWindow(page, totalPages).map((pageNum) => {
                           return (
                             <Button
                               key={pageNum}
@@ -1149,8 +645,7 @@ export const UsersScreen = () => {
         </div>
       </div>
 
-      {/* View User Modal */}
-      <ViewUserModal
+      <UserDetailsDrawer
         isOpen={viewModalState.isOpen}
         onClose={() => setViewModalState({ isOpen: false, userId: null })}
         userId={viewModalState.userId}

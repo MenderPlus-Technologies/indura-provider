@@ -93,10 +93,17 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
   api,
   extraOptions
 ) => {
+  const isFormData =
+    typeof args !== 'string' &&
+    typeof FormData !== 'undefined' &&
+    args.body instanceof FormData;
+
   const inner = fetchBaseQuery({
     baseUrl: getBaseUrl(),
     prepareHeaders: (headers) => {
-      headers.set('Content-Type', 'application/json');
+      if (!isFormData) {
+        headers.set('Content-Type', 'application/json');
+      }
       const token = getAuthToken();
       if (token) {
         headers.set('Authorization', `Bearer ${token}`);
@@ -351,7 +358,16 @@ export const apiSlice = createApi({
      * Get all users
      * GET /admin/users
      */
-    getUsers: builder.query<{ users: User[]; total: number }, { page?: number; limit?: number; search?: string }>({
+    getUsers: builder.query<
+      {
+        users: User[];
+        total: number;
+        page: number;
+        pages: number;
+        counts?: { all: number; user: number; provider_staff: number; admin: number };
+      },
+      { page?: number; limit?: number; search?: string; role?: string }
+    >({
       query: (params) => ({
         url: '/admin/users',
         params,
@@ -476,6 +492,134 @@ export const apiSlice = createApi({
         url: `/forum/${id}/mod`,
         method: 'POST',
         body: { action },
+      }),
+      invalidatesTags: ['Forum'],
+    }),
+
+    /**
+     * Create a forum post
+     * POST /forum (multipart: title, content, category, images)
+     */
+    createForumPost: builder.mutation<
+      { message: string; post?: ForumPost },
+      { title: string; content: string; category: string; images?: File[] }
+    >({
+      query: ({ title, content, category, images }) => {
+        const body = new FormData();
+        body.append('title', title);
+        body.append('content', content);
+        body.append('category', category);
+        images?.forEach((file) => body.append('images', file));
+        return {
+          url: '/forum',
+          method: 'POST',
+          body,
+        };
+      },
+      invalidatesTags: ['Forum'],
+    }),
+
+    /**
+     * Edit a post owned by the signed-in user
+     * PATCH /forum/:id
+     */
+    updateForumPost: builder.mutation<
+      { message?: string; success?: boolean },
+      { id: string; title: string; content: string; category: string }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/forum/${id}`,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Forum'],
+    }),
+
+    /**
+     * Delete a post owned by the signed-in user
+     * DELETE /forum/:id
+     */
+    deleteOwnForumPost: builder.mutation<{ message?: string; success?: boolean }, string>({
+      query: (id) => ({
+        url: `/forum/${id}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Forum'],
+    }),
+
+    /**
+     * Like or unlike a post
+     * PUT /forum/:id/like
+     */
+    likeForumPost: builder.mutation<{ message?: string; likes?: number }, string>({
+      query: (id) => ({
+        url: `/forum/${id}/like`,
+        method: 'PUT',
+      }),
+      invalidatesTags: ['Forum'],
+    }),
+
+    /**
+     * Add a comment
+     * POST /forum/:id/comments
+     */
+    addForumComment: builder.mutation<{ message?: string }, { postId: string; content: string }>({
+      query: ({ postId, content }) => ({
+        url: `/forum/${postId}/comments`,
+        method: 'POST',
+        body: { content },
+      }),
+      invalidatesTags: ['Forum'],
+    }),
+
+    /**
+     * Edit a comment owned by the signed-in user
+     * PATCH /forum/:id/comments/:commentId
+     */
+    updateForumComment: builder.mutation<
+      { message?: string },
+      { postId: string; commentId: string; content: string }
+    >({
+      query: ({ postId, commentId, content }) => ({
+        url: `/forum/${postId}/comments/${commentId}`,
+        method: 'PATCH',
+        body: { content },
+      }),
+      invalidatesTags: ['Forum'],
+    }),
+
+    /**
+     * Delete a comment owned by the signed-in user
+     * DELETE /forum/:id/comments/:commentId
+     */
+    deleteForumComment: builder.mutation<{ message?: string }, { postId: string; commentId: string }>({
+      query: ({ postId, commentId }) => ({
+        url: `/forum/${postId}/comments/${commentId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Forum'],
+    }),
+
+    /**
+     * Block a forum user
+     * PUT /forum/users/:userId/block
+     */
+    blockForumUser: builder.mutation<{ message?: string }, string>({
+      query: (userId) => ({
+        url: `/forum/users/${userId}/block`,
+        method: 'PUT',
+      }),
+      invalidatesTags: ['Forum'],
+    }),
+
+    /**
+     * Unblock a forum user
+     * DELETE /forum/users/:userId/block
+     */
+    unblockForumUser: builder.mutation<{ message?: string }, string>({
+      query: (userId) => ({
+        url: `/forum/users/${userId}/block`,
+        method: 'DELETE',
       }),
       invalidatesTags: ['Forum'],
     }),
@@ -2661,6 +2805,15 @@ export const {
   useSoftDeleteUserMutation,
   useHardDeleteUserMutation,
   useModerateForumPostMutation,
+  useCreateForumPostMutation,
+  useUpdateForumPostMutation,
+  useDeleteOwnForumPostMutation,
+  useLikeForumPostMutation,
+  useAddForumCommentMutation,
+  useUpdateForumCommentMutation,
+  useDeleteForumCommentMutation,
+  useBlockForumUserMutation,
+  useUnblockForumUserMutation,
   useGetCampaignsQuery,
   useGetCampaignQuery,
   useSearchProvidersQuery,
