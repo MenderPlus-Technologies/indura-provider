@@ -11,7 +11,6 @@ import {
 import { RoleBadge, StatusBadge, StatusPill, UserDetailsDrawer } from '@/app/components/admin/user-details-drawer';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/components/ui/toast';
 import { Loader2, Search, MoreVertical, Trash2, UserX, Shield, ChevronLeft, ChevronRight, RefreshCw, Users, Building2, UserCheck, Eye, X, AlertTriangle } from 'lucide-react';
@@ -218,12 +217,6 @@ export const UsersScreen = () => {
   const users = data?.users || [];
   const total = data?.total ?? 0;
   const totalPages = data?.pages ?? (total === 0 ? 0 : Math.ceil(total / USERS_PER_PAGE));
-  const roleCounts = {
-    all: data?.counts?.all ?? (activeTab === 'all' ? total : 0),
-    user: data?.counts?.user ?? (activeTab === 'user' ? total : 0),
-    provider_staff: data?.counts?.provider_staff ?? (activeTab === 'provider_staff' ? total : 0),
-    admin: data?.counts?.admin ?? (activeTab === 'admin' ? total : 0),
-  };
 
   const handleUpdateStatus = async (id: string, status: string) => {
     try {
@@ -339,10 +332,10 @@ export const UsersScreen = () => {
       <div className="w-full border-b border-solid border-[#dfe1e6] dark:border-gray-800 bg-greyscale-0 dark:bg-gray-900">
         <div className="flex items-center gap-1 px-4 sm:px-6 overflow-x-auto">
           {[
-            { id: 'all' as UserRoleTab, label: 'All Users', icon: Users, count: roleCounts.all },
-            { id: 'user' as UserRoleTab, label: 'Regular Users', icon: UserCheck, count: roleCounts.user },
-            { id: 'provider_staff' as UserRoleTab, label: 'Provider Staff', icon: Building2, count: roleCounts.provider_staff },
-            { id: 'admin' as UserRoleTab, label: 'Admins', icon: Shield, count: roleCounts.admin },
+            { id: 'all' as UserRoleTab, label: 'All Users', icon: Users },
+            { id: 'user' as UserRoleTab, label: 'Regular Users', icon: UserCheck },
+            { id: 'provider_staff' as UserRoleTab, label: 'Provider Staff', icon: Building2 },
+            { id: 'admin' as UserRoleTab, label: 'Admins', icon: Shield },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -363,13 +356,6 @@ export const UsersScreen = () => {
                 <span className="font-body-medium-semibold font-[number:var(--body-medium-semibold-font-weight)] text-[length:var(--body-medium-semibold-font-size)] tracking-[var(--body-medium-semibold-letter-spacing)] leading-[var(--body-medium-semibold-line-height)] [font-style:var(--body-medium-semibold-font-style)]">
                   {tab.label}
                 </span>
-                <Badge className={`px-1.5 py-0.5 rounded-full text-xs ${
-                  isActive
-                    ? 'bg-[#009688] text-white dark:bg-teal-400 dark:text-teal-900'
-                    : 'bg-greyscale-100 dark:bg-gray-700 text-greyscale-600 dark:text-gray-400'
-                }`}>
-                  {tab.count}
-                </Badge>
               </button>
             );
           })}
