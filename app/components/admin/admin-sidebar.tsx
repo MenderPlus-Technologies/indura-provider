@@ -123,7 +123,10 @@ export const AdminSidebar = ({
             <div className="flex flex-col gap-2 items-start flex-[0_0_auto] w-full">
               {adminMenuItems.map((item, index) => {
                 const Icon = item.icon;
-                const isActive = pathname === item.href;
+                const isActive =
+                  item.href === '/admin-dashboard'
+                    ? pathname === item.href
+                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
                 return (
                   <Link
                     key={index}

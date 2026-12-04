@@ -9,7 +9,7 @@ const INDURA_LOGO_URL =
 export const metadata: Metadata = {
   title: "Payment · Indura",
   description: "Your payment is being confirmed.",
-};
+};``
 
 export default function PaymentCompletePage() {
   return (

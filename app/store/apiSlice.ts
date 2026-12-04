@@ -120,7 +120,7 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery,
-  tagTypes: ['Auth', 'ProviderApplication', 'User', 'Forum', 'Campaign', 'Stats', 'PayoutRequest'],
+  tagTypes: ['Auth', 'ProviderApplication', 'User', 'Forum', 'Campaign', 'Stats', 'PayoutRequest', 'Profile'],
   endpoints: (builder) => ({
     /**
      * Sign in mutation
@@ -352,6 +352,57 @@ export const apiSlice = createApi({
     getAdminStats: builder.query<AdminStats, void>({
       query: () => '/admin/stats',
       providesTags: ['Stats'],
+    }),
+
+    /**
+     * Get current user profile
+     * GET /profile
+     */
+    getProfile: builder.query<UserProfile, void>({
+      query: () => '/profile',
+      transformResponse: (response: ProfileApiResponse | UserProfile) => {
+        if (response && typeof response === 'object' && 'user' in response) {
+          return (response as ProfileApiResponse).user;
+        }
+        return response as UserProfile;
+      },
+      providesTags: ['Profile'],
+    }),
+
+    /**
+     * Update current user profile
+     * PUT /profile
+     */
+    updateProfile: builder.mutation<
+      { message?: string; user?: UserProfile },
+      UpdateProfileRequest
+    >({
+      query: (body) => ({
+        url: '/profile',
+        method: 'PUT',
+        body,
+      }),
+      invalidatesTags: ['Profile'],
+    }),
+
+    /**
+     * Upload profile avatar / logo
+     * POST /profile/avatar (multipart form-data: avatar)
+     */
+    uploadProfileAvatar: builder.mutation<
+      { message?: string; user?: UserProfile; avatar?: string },
+      File
+    >({
+      query: (file) => {
+        const body = new FormData();
+        body.append('avatar', file);
+        return {
+          url: '/profile/avatar',
+          method: 'POST',
+          body,
+        };
+      },
+      invalidatesTags: ['Profile'],
     }),
 
     /**
@@ -1872,6 +1923,55 @@ export interface User {
   [key: string]: unknown;
 }
 
+export interface UserProfile {
+  _id?: string;
+  id?: string;
+  email: string;
+  name?: string;
+  username?: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  dateOfBirth?: string;
+  address?: string;
+  role?: string;
+  status?: string;
+  avatar?: string;
+  avatarUrl?: string;
+  profilePicture?: string;
+  logo?: string;
+  isVerified?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  preferences?: {
+    notifications?: {
+      email?: boolean;
+      sms?: boolean;
+      push?: boolean;
+    };
+    timezone?: string;
+    dateFormat?: string;
+    timeFormat?: string;
+    currency?: string;
+    language?: string;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+export interface ProfileApiResponse {
+  message?: string;
+  user: UserProfile;
+}
+
+export interface UpdateProfileRequest {
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  dateOfBirth?: string;
+  address?: string;
+}
+
 export interface ForumPost {
   _id?: string;
   id?: string;
@@ -2798,6 +2898,9 @@ export const {
   useGetAdminPayoutRequestsQuery,
   useReviewAdminPayoutRequestMutation,
   useGetAdminStatsQuery,
+  useGetProfileQuery,
+  useUpdateProfileMutation,
+  useUploadProfileAvatarMutation,
   useGetUsersQuery,
   useGetUserQuery,
   useUpdateUserStatusMutation,

@@ -22,6 +22,7 @@ interface AuthContextType extends AuthState {
   signOut: () => void;
   changePassword: (email: string, temporaryPassword: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
   clearPasswordChangeRequirement: () => void;
+  updateUser: (partial: Partial<User>) => void;
   // RTK Query mutation states
   isSigningIn: boolean;
   isChangingPassword: boolean;
@@ -216,6 +217,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const updateUser = useCallback((partial: Partial<User>) => {
+    setAuthState((prev) => {
+      if (!prev.user) return prev;
+      const nextUser = { ...prev.user, ...partial };
+      if (typeof window !== 'undefined') {
+        localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser));
+      }
+      return { ...prev, user: nextUser };
+    });
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -224,6 +236,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signOut,
         changePassword,
         clearPasswordChangeRequirement,
+        updateUser,
         isSigningIn,
         isChangingPassword,
       }}
